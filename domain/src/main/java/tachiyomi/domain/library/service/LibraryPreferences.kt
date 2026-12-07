@@ -185,6 +185,10 @@ class LibraryPreferences(
     val showHiddenCategories: Preference<Boolean> = preferenceStore.getBoolean("hide_hidden_categories", false)
     // KMK <--
 
+    // KMK-ZAIMANHUA-SHELF -->
+    fun zaimanhuaShelfMode(): Preference<Boolean> = preferenceStore.getBoolean("zaimanhua_shelf_mode", false)
+    // KMK-ZAIMANHUA-SHELF <--
+
     val updateCategories: Preference<Set<String>> = preferenceStore.getStringSet(LIBRARY_UPDATE_CATEGORIES_PREF_KEY, emptySet())
 
     val updateCategoriesExclude: Preference<Set<String>> = preferenceStore.getStringSet(

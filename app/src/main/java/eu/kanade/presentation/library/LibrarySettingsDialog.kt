@@ -225,12 +225,12 @@ private fun ColumnScope.SortPage(
     val trackers by screenModel.trackersFlow.collectAsState()
     // SY -->
     val globalSortMode by screenModel.libraryPreferences.sortingMode.collectAsState()
-    val sortingMode = if (screenModel.grouping == LibraryGroup.BY_DEFAULT) {
+    val sortingMode = if (screenModel.grouping == LibraryGroup.BY_DEFAULT /* KMK-ZAIMANHUA-SHELF --> */ && category != null /* KMK-ZAIMANHUA-SHELF <-- */) {
         category.sort.type
     } else {
         globalSortMode.type
     }
-    val sortDescending = if (screenModel.grouping == LibraryGroup.BY_DEFAULT) {
+    val sortDescending = if (screenModel.grouping == LibraryGroup.BY_DEFAULT /* KMK-ZAIMANHUA-SHELF --> */ && category != null /* KMK-ZAIMANHUA-SHELF <-- */) {
         !category.sort.isAscending
     } else {
         !globalSortMode.isAscending
@@ -393,6 +393,12 @@ private fun ColumnScope.DisplayPage(
     )
 
     HeadingItem(MR.strings.tabs_header)
+    // KMK-ZAIMANHUA-SHELF -->
+    CheckboxItem(
+        label = stringResource(KMR.strings.pref_zaimanhua_shelf_mode),
+        pref = screenModel.libraryPreferences.zaimanhuaShelfMode(),
+    )
+    // KMK-ZAIMANHUA-SHELF <--
     CheckboxItem(
         label = stringResource(MR.strings.action_display_show_tabs),
         pref = screenModel.libraryPreferences.categoryTabs,

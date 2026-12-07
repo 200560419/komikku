@@ -244,4 +244,11 @@
     <string name="pref_discord_show_download_button_summary">Displays a button to download the app</string>
     <string name="pref_discord_show_discord_button">Show Discord Button</string>
     <string name="pref_discord_show_discord_button_summary">Displays a button to join the Discord server</string>
+    <!-- KMK-ZAIMANHUA-SHELF -->
+    <string name="pref_zaimanhua_shelf_mode">Zaimanhua shelf view</string>
+    <string name="zaimanhua_tab_default">Default</string>
+    <string name="zaimanhua_tab_updated">Updated</string>
+    <string name="zaimanhua_tab_category">Category</string>
+    <string name="zaimanhua_tab_title">Title</string>
+    <string name="zaimanhua_folder_count">%d</string>
 </resources>

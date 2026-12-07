@@ -158,7 +158,16 @@ data object LibraryTab : Tab {
                     onClickSelectAll = screenModel::selectAll,
                     onClickInvertSelection = screenModel::invertSelection,
                     onClickFilter = screenModel::showSettingsDialog,
-                    onClickRefresh = { onClickRefresh(state.activeCategory) },
+                    // KMK-ZAIMANHUA-SHELF -->
+                    onClickRefresh = {
+                        val refreshCategory = if (state.zaimanhuaShelfMode && state.searchQuery.isNullOrEmpty()) {
+                            state.zaimanhuaSelectedFolder?.category
+                        } else {
+                            state.activeCategory
+                        }
+                        onClickRefresh(refreshCategory)
+                    },
+                    // KMK-ZAIMANHUA-SHELF <--
                     onClickGlobalUpdate = { onClickRefresh(null) },
                     onClickOpenRandomManga = {
                         scope.launch {
@@ -190,7 +199,12 @@ data object LibraryTab : Tab {
                         context.toast(MR.strings.download_cache_invalidated)
                     },
                     // For scroll overlay when no tab
-                    scrollBehavior = scrollBehavior.takeIf { !state.showCategoryTabs },
+                    // KMK-ZAIMANHUA-SHELF -->
+                    scrollBehavior = scrollBehavior.takeIf {
+                        !state.showCategoryTabs &&
+                            !(state.zaimanhuaShelfMode && state.searchQuery.isNullOrEmpty())
+                    },
+                    // KMK-ZAIMANHUA-SHELF <--
                 )
             },
             bottomBar = {
@@ -335,7 +349,16 @@ data object LibraryTab : Tab {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             screenModel.toggleRangeSelection(category, manga)
                         },
-                        onRefresh = { onClickRefresh(state.activeCategory) },
+                        // KMK-ZAIMANHUA-SHELF -->
+                        onRefresh = {
+                            val refreshCategory = if (state.zaimanhuaShelfMode && state.searchQuery.isNullOrEmpty()) {
+                                state.zaimanhuaSelectedFolder?.category
+                            } else {
+                                state.activeCategory
+                            }
+                            onClickRefresh(refreshCategory)
+                        },
+                        // KMK-ZAIMANHUA-SHELF <--
                         onGlobalSearchClicked = {
                             navigator.push(GlobalSearchScreen(screenModel.state.value.searchQuery ?: ""))
                         },
@@ -343,6 +366,15 @@ data object LibraryTab : Tab {
                         getDisplayMode = { screenModel.getDisplayMode() },
                         getColumnsForOrientation = { screenModel.getColumnsForOrientation(it) },
                         getItemsForCategory = { state.getItemsForCategory(it) },
+                        // KMK-ZAIMANHUA-SHELF -->
+                        zaimanhuaShelfMode = state.zaimanhuaShelfMode,
+                        zaimanhuaTab = state.zaimanhuaTab,
+                        zaimanhuaData = state.zaimanhuaData,
+                        zaimanhuaSelectedFolder = state.zaimanhuaSelectedFolder,
+                        onSelectZaimanhuaTab = screenModel::selectZaimanhuaTab,
+                        onOpenZaimanhuaFolder = screenModel::openZaimanhuaFolder,
+                        onCloseZaimanhuaFolder = screenModel::closeZaimanhuaFolder,
+                        // KMK-ZAIMANHUA-SHELF <--
                     )
                 }
             }
@@ -354,7 +386,13 @@ data object LibraryTab : Tab {
                 LibrarySettingsDialog(
                     onDismissRequest = onDismissRequest,
                     screenModel = settingsScreenModel,
-                    category = state.activeCategory,
+                    // KMK-ZAIMANHUA-SHELF -->
+                    category = if (state.zaimanhuaShelfMode && state.searchQuery.isNullOrEmpty()) {
+                        state.zaimanhuaSelectedFolder?.category
+                    } else {
+                        state.activeCategory
+                    },
+                    // KMK-ZAIMANHUA-SHELF <--
                     // SY -->
                     hasCategories = state.libraryData.categories.fastAny { !it.isSystemCategory },
                     // SY <--
@@ -444,10 +482,19 @@ data object LibraryTab : Tab {
         )
         // SY <--
 
-        BackHandler(enabled = state.selectionMode || state.searchQuery != null) {
+        BackHandler(
+            enabled = state.selectionMode ||
+                state.searchQuery != null ||
+                // KMK-ZAIMANHUA-SHELF -->
+                (state.zaimanhuaShelfMode && state.searchQuery.isNullOrEmpty() && state.zaimanhuaSelectedFolder != null),
+            // KMK-ZAIMANHUA-SHELF <--
+        ) {
             when {
                 state.selectionMode -> screenModel.clearSelection()
                 state.searchQuery != null -> screenModel.search(null)
+                // KMK-ZAIMANHUA-SHELF -->
+                state.zaimanhuaShelfMode && state.zaimanhuaSelectedFolder != null -> screenModel.closeZaimanhuaFolder()
+                // KMK-ZAIMANHUA-SHELF <--
             }
         }
 

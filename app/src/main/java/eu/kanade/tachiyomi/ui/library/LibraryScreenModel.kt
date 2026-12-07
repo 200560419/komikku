@@ -314,6 +314,52 @@ class LibraryScreenModel(
                 }
         }
 
+        // KMK-ZAIMANHUA-SHELF -->
+        libraryPreferences.zaimanhuaShelfMode().changes()
+            .distinctUntilChanged()
+            .onEach { enabled ->
+                mutableState.update { state ->
+                    state.copy(
+                        zaimanhuaShelfMode = enabled,
+                        zaimanhuaSelectedFolderKey = if (enabled) state.zaimanhuaSelectedFolderKey else null,
+                    )
+                }
+            }
+            .launchIn(screenModelScope)
+
+        screenModelScope.launchIO {
+            combine(
+                state
+                    .dropWhile { !it.libraryData.isInitialized }
+                    .map { it.libraryData }
+                    .distinctUntilChanged(),
+                libraryPreferences.zaimanhuaShelfMode().changes().distinctUntilChanged(),
+                combine(
+                    libraryPreferences.sortingMode.changes(),
+                    libraryPreferences.showHiddenCategories.changes(),
+                    libraryPreferences.categorizedDisplaySettings.changes(),
+                    ::Triple,
+                ).distinctUntilChanged(),
+            ) { data, shelfMode, (sortingMode, showHiddenCategories, categorizedDisplaySettings) ->
+                if (!shelfMode) {
+                    ZaimanhuaShelfData()
+                } else {
+                    buildZaimanhuaShelfData(
+                        data = data,
+                        sortingMode = sortingMode,
+                        showHiddenCategories = showHiddenCategories,
+                        categorizedDisplaySettings = categorizedDisplaySettings,
+                    )
+                }
+            }
+                .collectLatest { shelfData ->
+                    mutableState.update { state ->
+                        state.copy(zaimanhuaData = shelfData)
+                    }
+                }
+        }
+        // KMK-ZAIMANHUA-SHELF <--
+
         combine(
             libraryPreferences.categoryTabs.changes(),
             libraryPreferences.categoryNumberOfItems.changes(),
@@ -617,6 +663,25 @@ class LibraryScreenModel(
         groupSort: LibrarySort? = null,
         // SY <--
     ): Map<Category, List</* LibraryItem */ Long>> {
+        // KMK-ZAIMANHUA-SHELF -->
+        val sortItems = createLibrarySortHelper(trackMap, loggedInTrackerIds)
+        return mapValues { (key, value) ->
+            val sort = groupSort ?: key.sort
+            val manga = value.mapNotNull { favoritesById[it] }
+            sortItems(manga, sort).map { it.id }
+        }
+    }
+
+    private fun sortAlphabeticallyComparator(manga1: LibraryItem, manga2: LibraryItem): Int {
+        val title1 = manga1.libraryManga.manga.title.lowercase()
+        val title2 = manga2.libraryManga.manga.title.lowercase()
+        return title1.compareToWithCollator(title2)
+    }
+
+    private fun createLibrarySortHelper(
+        trackMap: Map<Long, List<Track>>,
+        loggedInTrackerIds: Set<Long>,
+    ): (List<LibraryItem>, LibrarySort) -> List<LibraryItem> {
         // SY -->
         val listOfTags by lazy {
             libraryPreferences.sortTagsForLibrary.get()
@@ -632,11 +697,7 @@ class LibraryScreenModel(
         }
         // SY <--
 
-        val sortAlphabetically: (LibraryItem, LibraryItem) -> Int = { manga1, manga2 ->
-            val title1 = manga1.libraryManga.manga.title.lowercase()
-            val title2 = manga2.libraryManga.manga.title.lowercase()
-            title1.compareToWithCollator(title2)
-        }
+        val sortAlphabetically: (LibraryItem, LibraryItem) -> Int = ::sortAlphabeticallyComparator
 
         val defaultTrackerScoreSortValue = -1.0
         val trackerScores by lazy {
@@ -653,10 +714,7 @@ class LibraryScreenModel(
         }
 
         fun LibrarySort.comparator(): Comparator<LibraryItem> = Comparator { manga1, manga2 ->
-            // SY -->
-            val sort = groupSort ?: this
-            // SY <--
-            when (sort.type) {
+            when (type) {
                 LibrarySort.Type.Alphabetical -> {
                     sortAlphabetically(manga1, manga2)
                 }
@@ -669,8 +727,8 @@ class LibraryScreenModel(
                 LibrarySort.Type.UnreadCount -> when {
                     // Ensure unread content comes first
                     manga1.libraryManga.unreadCount == manga2.libraryManga.unreadCount -> 0
-                    manga1.libraryManga.unreadCount == 0L -> if (sort.isAscending) 1 else -1
-                    manga2.libraryManga.unreadCount == 0L -> if (sort.isAscending) -1 else 1
+                    manga1.libraryManga.unreadCount == 0L -> if (isAscending) 1 else -1
+                    manga2.libraryManga.unreadCount == 0L -> if (isAscending) -1 else 1
                     else -> manga1.libraryManga.unreadCount.compareTo(manga2.libraryManga.unreadCount)
                 }
                 LibrarySort.Type.TotalChapters -> {
@@ -707,25 +765,88 @@ class LibraryScreenModel(
             }
         }
 
-        return mapValues { (key, value) ->
-            // SY -->
-            val sort = groupSort ?: key.sort
+        return { items, sort ->
             if (sort.type == LibrarySort.Type.Random) {
-                // SY <--
-                return@mapValues value.shuffled(Random(libraryPreferences.randomSortSeed.get()))
+                items.shuffled(Random(libraryPreferences.randomSortSeed.get()))
+            } else {
+                val comparator = sort.comparator()
+                    .let { if (sort.isAscending) it else it.reversed() }
+                    .thenComparator(sortAlphabetically)
+                items.sortedWith(comparator)
             }
-
-            val manga = value.mapNotNull { favoritesById[it] }
-
-            // SY -->
-            val comparator = sort.comparator()
-                // SY <--
-                .let { if (/* SY --> */ sort.isAscending /* SY <-- */) it else it.reversed() }
-                .thenComparator(sortAlphabetically)
-
-            manga.sortedWith(comparator).map { it.id }
         }
     }
+
+    private fun buildZaimanhuaShelfData(
+        data: LibraryData,
+        sortingMode: LibrarySort,
+        showHiddenCategories: Boolean,
+        categorizedDisplaySettings: Boolean,
+    ): ZaimanhuaShelfData {
+        val dedupedFavorites = data.favorites.distinctBy { it.id }
+        val sortItems = createLibrarySortHelper(data.tracksMap, data.loggedInTrackerIds)
+
+        val defaultItems = sortItems(dedupedFavorites, sortingMode)
+        val updatedItems = dedupedFavorites.sortedWith(
+            compareByDescending<LibraryItem> { it.libraryManga.latestUpload }
+                .thenByDescending { it.libraryManga.manga.lastUpdate }
+                .thenComparator(::sortAlphabeticallyComparator),
+        )
+
+        var showSystemCategory = false
+        val groupCache = mutableMapOf<Long, MutableList<LibraryItem>>()
+        dedupedFavorites.forEach { item ->
+            item.libraryManga.categories.forEach { categoryId ->
+                if (categoryId == UNCATEGORIZED_ID) {
+                    showSystemCategory = true
+                }
+                groupCache.getOrPut(categoryId) { mutableListOf() }.add(item)
+            }
+        }
+
+        val hasUserCategories = data.categories.any { !it.isSystemCategory }
+        val categoryFolders = data.categories
+            .fastFilter {
+                (showSystemCategory || !hasUserCategories || !it.isSystemCategory) &&
+                    (showHiddenCategories || !it.hidden)
+            }
+            .map { category ->
+                val catItems = groupCache[category.id].orEmpty().distinctBy { it.id }
+                val catSort = if (categorizedDisplaySettings) category.sort else sortingMode
+                val sortedCatItems = sortItems(catItems, catSort)
+                val folderName = if (category.isSystemCategory) {
+                    preferences.context.stringResource(MR.strings.label_default)
+                } else {
+                    category.name
+                }
+                LibraryFolder(
+                    key = "cat:${category.id}",
+                    name = folderName,
+                    items = sortedCatItems,
+                    category = category,
+                )
+            }
+
+        val titleFolders = defaultItems
+            .groupBy { TitleInitialHelper.getInitial(it.libraryManga.manga.title) }
+            .entries
+            .sortedWith { a, b -> TitleInitialHelper.compareInitials(a.key, b.key) }
+            .map { (initial, items) ->
+                LibraryFolder(
+                    key = "title:$initial",
+                    name = initial,
+                    items = items,
+                )
+            }
+
+        return ZaimanhuaShelfData(
+            defaultItems = defaultItems,
+            updatedItems = updatedItems,
+            categoryFolders = categoryFolders,
+            titleFolders = titleFolders,
+        )
+    }
+    // KMK-ZAIMANHUA-SHELF <--
 
     private fun getLibraryItemPreferencesFlow(): Flow<ItemPreferences> {
         return combine(
@@ -1186,6 +1307,12 @@ class LibraryScreenModel(
 
     fun getRandomLibraryItemForCurrentCategory(): LibraryItem? {
         val state = state.value
+        // KMK-ZAIMANHUA-SHELF -->
+        if (state.zaimanhuaShelfMode && state.searchQuery.isNullOrEmpty()) {
+            val items = state.activeZaimanhuaItems.ifEmpty { state.zaimanhuaData.defaultItems }
+            return items.randomOrNull()
+        }
+        // KMK-ZAIMANHUA-SHELF <--
         return state.getItemsForCategoryId(state.activeCategory?.id).randomOrNull()
     }
 
@@ -1399,7 +1526,9 @@ class LibraryScreenModel(
     fun toggleRangeSelection(category: Category, manga: LibraryManga) {
         mutableState.update { state ->
             val newSelection = state.selection.mutate { list ->
-                val items = state.getItemsForCategoryId(category.id).fastMap { it.id }
+                // KMK-ZAIMANHUA-SHELF -->
+                val items = state.getActiveItemsForSelection(category.id).fastMap { it.id }
+                // KMK-ZAIMANHUA-SHELF <--
                 val lastMangaIndex = lastSelection
                     ?.takeIf { it.categoryId == category.id && it.mangaId in list }
                     ?.let { items.indexOf(it.mangaId) }
@@ -1425,7 +1554,9 @@ class LibraryScreenModel(
         lastSelection = null
         mutableState.update { state ->
             val newSelection = state.selection.mutate { list ->
-                state.getItemsForCategoryId(state.activeCategory?.id).fastMap { it.id }.let(list::addAll)
+                // KMK-ZAIMANHUA-SHELF -->
+                state.getActiveItemsForSelection(state.activeCategory?.id).fastMap { it.id }.let(list::addAll)
+                // KMK-ZAIMANHUA-SHELF <--
             }
             state.copy(selection = newSelection)
         }
@@ -1435,7 +1566,9 @@ class LibraryScreenModel(
         lastSelection = null
         mutableState.update { state ->
             val newSelection = state.selection.mutate { list ->
-                val itemIds = state.getItemsForCategoryId(state.activeCategory?.id).fastMap { it.id }
+                // KMK-ZAIMANHUA-SHELF -->
+                val itemIds = state.getActiveItemsForSelection(state.activeCategory?.id).fastMap { it.id }
+                // KMK-ZAIMANHUA-SHELF <--
                 val (toRemove, toAdd) = itemIds.partition { it in list }
                 list.removeAll(toRemove.toSet())
                 list.addAll(toAdd)
@@ -1447,6 +1580,29 @@ class LibraryScreenModel(
     fun search(query: String?) {
         mutableState.update { it.copy(searchQuery = query) }
     }
+
+    // KMK-ZAIMANHUA-SHELF -->
+    fun selectZaimanhuaTab(tab: ZaimanhuaShelfTab) {
+        mutableState.update {
+            it.copy(
+                zaimanhuaTab = tab,
+                zaimanhuaSelectedFolderKey = null,
+            )
+        }
+    }
+
+    fun openZaimanhuaFolder(folder: LibraryFolder) {
+        mutableState.update {
+            it.copy(zaimanhuaSelectedFolderKey = folder.key)
+        }
+    }
+
+    fun closeZaimanhuaFolder() {
+        mutableState.update {
+            it.copy(zaimanhuaSelectedFolderKey = null)
+        }
+    }
+    // KMK-ZAIMANHUA-SHELF <--
 
     fun updateActiveCategoryIndex(index: Int) {
         val newIndex = mutableState.updateAndGet { state ->
@@ -1717,6 +1873,16 @@ class LibraryScreenModel(
         val favoritesById by lazy { favorites.associateBy { it.id } }
     }
 
+    // KMK-ZAIMANHUA-SHELF -->
+    @Immutable
+    data class ZaimanhuaShelfData(
+        val defaultItems: List<LibraryItem> = emptyList(),
+        val updatedItems: List<LibraryItem> = emptyList(),
+        val categoryFolders: List<LibraryFolder> = emptyList(),
+        val titleFolders: List<LibraryFolder> = emptyList(),
+    )
+    // KMK-ZAIMANHUA-SHELF <--
+
     @Immutable
     data class State(
         val isInitialized: Boolean = false,
@@ -1744,6 +1910,12 @@ class LibraryScreenModel(
         val includedCategories: ImmutableSet<Long> = persistentSetOf(),
         val excludedCategories: ImmutableSet<Long> = persistentSetOf(),
         // KMK <--
+        // KMK-ZAIMANHUA-SHELF -->
+        val zaimanhuaShelfMode: Boolean = false,
+        val zaimanhuaTab: ZaimanhuaShelfTab = ZaimanhuaShelfTab.Default,
+        val zaimanhuaSelectedFolderKey: String? = null,
+        val zaimanhuaData: ZaimanhuaShelfData = ZaimanhuaShelfData(),
+        // KMK-ZAIMANHUA-SHELF <--
     ) {
         /**
          * The grouped tabs which is displayed above the library screen.
@@ -1792,6 +1964,32 @@ class LibraryScreenModel(
         }
         // SY <--
 
+        // KMK-ZAIMANHUA-SHELF -->
+        val zaimanhuaSelectedFolder: LibraryFolder? = when {
+            !zaimanhuaShelfMode || zaimanhuaSelectedFolderKey == null -> null
+            zaimanhuaTab == ZaimanhuaShelfTab.Category ->
+                zaimanhuaData.categoryFolders.find { it.key == zaimanhuaSelectedFolderKey }
+            zaimanhuaTab == ZaimanhuaShelfTab.Title ->
+                zaimanhuaData.titleFolders.find { it.key == zaimanhuaSelectedFolderKey }
+            else -> null
+        }
+
+        val activeZaimanhuaItems: List<LibraryItem>
+            get() = when {
+                zaimanhuaSelectedFolder != null -> zaimanhuaSelectedFolder.items
+                zaimanhuaTab == ZaimanhuaShelfTab.Updated -> zaimanhuaData.updatedItems
+                zaimanhuaTab == ZaimanhuaShelfTab.Default -> zaimanhuaData.defaultItems
+                else -> emptyList()
+            }
+
+        fun getActiveItemsForSelection(categoryId: Long?): List<LibraryItem> {
+            if (zaimanhuaShelfMode && searchQuery.isNullOrEmpty()) {
+                return activeZaimanhuaItems
+            }
+            return getItemsForCategoryId(categoryId)
+        }
+        // KMK-ZAIMANHUA-SHELF <--
+
         fun getItemsForCategoryId(categoryId: Long?): List<LibraryItem> {
             if (categoryId == null) return emptyList()
             val category = displayedCategories.find { it.id == categoryId } ?: return emptyList()
@@ -1811,6 +2009,14 @@ class LibraryScreenModel(
             defaultCategoryTitle: String,
             page: Int,
         ): LibraryToolbarTitle {
+            // KMK-ZAIMANHUA-SHELF -->
+            if (zaimanhuaShelfMode && searchQuery.isNullOrEmpty()) {
+                return LibraryToolbarTitle(
+                    text = defaultTitle,
+                    numberOfManga = if (showMangaCount) libraryData.favorites.distinctBy { it.id }.size else null,
+                )
+            }
+            // KMK-ZAIMANHUA-SHELF <--
             val category = displayedCategories.getOrNull(page) ?: return LibraryToolbarTitle(defaultTitle)
             val categoryName = category.let {
                 if (it.isSystemCategory) defaultCategoryTitle else it.name

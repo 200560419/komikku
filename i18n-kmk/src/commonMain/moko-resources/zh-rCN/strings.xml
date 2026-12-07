@@ -210,4 +210,11 @@
     <string name="discord_app_description">Komikku - 一款漫画阅读应用</string>
     <string name="pref_discord_show_progress_summary">显示当前阅读章节</string>
     <string name="pref_discord_show_timestamp_summary">显示活动时间</string>
+    <!-- KMK-ZAIMANHUA-SHELF -->
+    <string name="pref_zaimanhua_shelf_mode">再漫画书架视图</string>
+    <string name="zaimanhua_tab_default">默认</string>
+    <string name="zaimanhua_tab_updated">更新</string>
+    <string name="zaimanhua_tab_category">分类</string>
+    <string name="zaimanhua_tab_title">书名</string>
+    <string name="zaimanhua_folder_count">%d本</string>
 </resources>
