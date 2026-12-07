@@ -11,6 +11,11 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-and-build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   sync:
@@ -18,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       updated: ${{ steps.check.outputs.updated }}
+      pr_created: ${{ steps.check.outputs.pr_created }}
       tag: ${{ steps.check.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -25,9 +31,12 @@ jobs:
           ref: feat/zaimanhua-shelf
           fetch-depth: 0
 
-      - name: Check & Merge Upstream Latest Release Tag
+      - name: Check & Route Upstream Latest Release Tag
         id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -37,33 +46,104 @@ jobs:
           LATEST_TAG=$(git tag -l 'v*' --sort=-v:refname | head -n 1)
           echo "Upstream latest tag: $LATEST_TAG"
 
-          if git merge-base --is-ancestor "$LATEST_TAG" HEAD; then
+          if [ -z "$LATEST_TAG" ] || git merge-base --is-ancestor "$LATEST_TAG" HEAD; then
             echo "已是最新版本，无需同步。"
             echo "updated=false" >> "$GITHUB_OUTPUT"
+            echo "pr_created=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          # 合并上游版本，保留自己分支的 .github/workflows 避免权限报错
+          # 魔改隔离文件及其直接调用/关联文件白名单
+          WATCH_PATTERN='^(domain/src/main/java/tachiyomi/domain/library/service/LibraryPreferences\.kt|app/src/main/java/eu/kanade/presentation/library/components/LibraryFolderGrid\.kt|app/src/main/java/eu/kanade/presentation/library/components/ZaimanhuaShelfComponents\.kt|app/src/main/java/eu/kanade/tachiyomi/ui/library/TitleInitialHelper\.kt|app/src/main/java/eu/kanade/presentation/reader/appbars/ZaimanhuaReaderBars\.kt|app/src/main/java/eu/kanade/presentation/library/components/LibraryContent\.kt|app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryScreenModel\.kt|app/src/main/java/eu/kanade/tachiyomi/ui/library/ZaimanhuaShelfModels\.kt|app/src/main/java/eu/kanade/presentation/reader/appbars/ReaderAppBars\.kt|app/src/main/java/eu/kanade/presentation/reader/settings/GeneralSettingsPage\.kt|app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsReaderScreen\.kt|app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity\.kt|app/src/main/java/eu/kanade/tachiyomi/ui/reader/setting/ReaderPreferences\.kt|app/src/test/java/eu/kanade/tachiyomi/ui/library/TitleInitialHelperTest\.kt)$'
+
+          MERGE_BASE=$(git merge-base HEAD "$LATEST_TAG")
+          TOUCHED_CUSTOM=$(git diff --name-only "$MERGE_BASE" "$LATEST_TAG" | grep -E "$WATCH_PATTERN" || true)
+
+          # 合并预检（始终保留当前分支的 .github/workflows）
           set +e
           git merge --no-commit --no-ff "$LATEST_TAG"
           MERGE_EXIT=$?
           set -e
 
+          CONFLICTS=""
           if [ $MERGE_EXIT -ne 0 ]; then
             CONFLICTS=$(git diff --name-only --diff-filter=U | grep -v '^\.github/workflows/' || true)
-            if [ -n "$CONFLICTS" ]; then
-              echo "::error::合并上游 $LATEST_TAG 时发生代码冲突，请本地处理：$CONFLICTS"
-              git merge --abort
-              exit 1
-            fi
           fi
 
+          # 无论分支 A 还是分支 B，都先恢复本地 .github/workflows/
           git rm -rf --ignore-unmatch .github/workflows/
           git checkout HEAD -- .github/workflows/
-          git commit -m "chore: sync upstream $LATEST_TAG"
-          git push origin feat/zaimanhua-shelf
 
-          echo "updated=true" >> "$GITHUB_OUTPUT"
+          # 分支 A：无冲突且上游变动未触及魔改区 -> 无感直通合入默认分支
+          if [ -z "$CONFLICTS" ] && [ -z "$TOUCHED_CUSTOM" ]; then
+            echo "预检通过（无冲突且未触及魔改区），执行分支 A 直接合入 feat/zaimanhua-shelf。"
+            git commit -m "chore: sync upstream $LATEST_TAG"
+            git push origin feat/zaimanhua-shelf
+
+            echo "updated=true" >> "$GITHUB_OUTPUT"
+            echo "pr_created=false" >> "$GITHUB_OUTPUT"
+            echo "tag=$LATEST_TAG" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # 分支 B：存在冲突或触及魔改区 -> 推送同步分支并创建 PR 等待审查
+          SYNC_BRANCH="sync/$LATEST_TAG"
+          EXISTING_PR=$(gh pr list --base feat/zaimanhua-shelf --head "$SYNC_BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_PR" ]; then
+            echo "已存在未合入的同步 PR #$EXISTING_PR（分支 $SYNC_BRANCH），保留分支上的审查/修复提交，跳过重复推送。"
+            git merge --abort 2>/dev/null || true
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+            echo "pr_created=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$LATEST_TAG" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git checkout -B "$SYNC_BRANCH"
+
+          if [ -n "$CONFLICTS" ]; then
+            echo "检测到合并冲突，将创建 Draft PR ($SYNC_BRANCH) 等待解决冲突与审查。"
+            git add -A
+            git commit -m "chore: sync upstream $LATEST_TAG (conflicts require review)"
+            PR_TITLE="[Conflict] chore: sync upstream $LATEST_TAG"
+            IS_DRAFT="true"
+          else
+            echo "上游改动触及魔改区（无文本冲突），将创建 PR ($SYNC_BRANCH) 等待云端审查。"
+            git commit -m "chore: sync upstream $LATEST_TAG"
+            PR_TITLE="chore: sync upstream $LATEST_TAG"
+            IS_DRAFT="false"
+          fi
+
+          git push --force origin "HEAD:refs/heads/$SYNC_BRANCH"
+
+          BODY_FILE="${{ runner.temp }}/pr_body.md"
+          {
+            echo "## 上游同步评审请求：$LATEST_TAG"
+            echo ""
+            echo "- **上游版本**：\`$LATEST_TAG\`"
+            echo "- **目标分支**：\`feat/zaimanhua-shelf\`"
+            echo "- **同步分支**：\`$SYNC_BRANCH\`"
+            echo "- **审查规范**：请严格按照 \`.agents/skills/komikku-review/SKILL.md\` 执行云端静态审查与红线核对（禁止在云端沙箱跑全量 Gradle 构建；合入本 PR 后将由 GitHub Actions 自动完成签名打包）。"
+            echo ""
+            if [ -n "$CONFLICTS" ]; then
+              echo "### 合并冲突文件（已保留冲突标记，解决前请勿合并）"
+              echo "$CONFLICTS" | sed 's/^/- `/' | sed 's/$/`/'
+              echo ""
+            fi
+            if [ -n "$TOUCHED_CUSTOM" ]; then
+              echo "### 上游改动触及的魔改文件 / 直接调用点"
+              echo "$TOUCHED_CUSTOM" | sed 's/^/- `/' | sed 's/$/`/'
+              echo ""
+            fi
+          } > "$BODY_FILE"
+
+          if [ "$IS_DRAFT" = "true" ]; then
+            gh pr create --base feat/zaimanhua-shelf --head "$SYNC_BRANCH" --title "$PR_TITLE" --body-file "$BODY_FILE" --draft
+          else
+            gh pr create --base feat/zaimanhua-shelf --head "$SYNC_BRANCH" --title "$PR_TITLE" --body-file "$BODY_FILE"
+          fi
+
+          echo "updated=false" >> "$GITHUB_OUTPUT"
+          echo "pr_created=true" >> "$GITHUB_OUTPUT"
           echo "tag=$LATEST_TAG" >> "$GITHUB_OUTPUT"
 
   build:
@@ -71,7 +151,7 @@ jobs:
     if: >-
       always() && (
         github.event_name == 'push' ||
-        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'workflow_dispatch' && needs.sync.result == 'success' && needs.sync.outputs.pr_created != 'true') ||
         (needs.sync.result == 'success' && needs.sync.outputs.updated == 'true')
       )
     runs-on: ubuntu-latest
@@ -80,6 +160,16 @@ jobs:
         with:
           ref: feat/zaimanhua-shelf
           fetch-depth: 0
+
+      - name: Resolve Release Tag
+        id: release_meta
+        run: |
+          TAG="${{ needs.sync.outputs.tag }}"
+          if [ -z "$TAG" ] && [ "${{ github.event_name }}" = "push" ]; then
+            COMMIT_MSG=$(git log -1 --pretty=%B)
+            TAG=$(printf '%s\n' "$COMMIT_MSG" | grep -oE '(sync upstream |sync/)v[0-9A-Za-z._-]+' | head -n 1 | sed -E 's/^(sync upstream |sync\/)//' || true)
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 21
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
@@ -132,11 +222,11 @@ jobs:
           path: ${{ steps.build.outputs.apk_dir }}/*.apk
 
       - name: Publish Release (on upstream sync)
-        if: needs.sync.outputs.tag != ''
+        if: steps.release_meta.outputs.tag != ''
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
-          tag_name: ${{ needs.sync.outputs.tag }}
+          tag_name: ${{ steps.release_meta.outputs.tag }}
           target_commitish: feat/zaimanhua-shelf
-          name: Komikku Custom (${{ needs.sync.outputs.tag }})
+          name: Komikku Custom (${{ steps.release_meta.outputs.tag }})
           files: ${{ steps.build.outputs.apk_dir }}/*.apk
           token: ${{ secrets.GITHUB_TOKEN }}
