@@ -17,3 +17,19 @@ data class LibraryFolder(
     val items: List<LibraryItem>,
     val category: Category? = null,
 )
+
+enum class ZaimanhuaUpdateBucket {
+    LAST_WEEK,
+    LAST_MONTH,
+    LAST_THREE_MONTHS,
+    LAST_HALF_YEAR,
+    LAST_YEAR,
+    EARLIER,
+    UNKNOWN,
+}
+
+@Immutable
+data class LibraryUpdateSection(
+    val bucket: ZaimanhuaUpdateBucket,
+    val items: List<LibraryItem>,
+)

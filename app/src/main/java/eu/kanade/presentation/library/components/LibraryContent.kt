@@ -117,6 +117,15 @@ fun LibraryContent(
                 },
             ) {
                 val bottomContentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding())
+                val rootCategory = remember {
+                    Category(
+                        id = 0L,
+                        name = "",
+                        order = 0L,
+                        flags = 0L,
+                        hidden = false,
+                    )
+                }
                 if (activeFolder == null && (zaimanhuaTab == ZaimanhuaShelfTab.Category || zaimanhuaTab == ZaimanhuaShelfTab.Title)) {
                     val folders = if (zaimanhuaTab == ZaimanhuaShelfTab.Category) {
                         zaimanhuaData.categoryFolders
@@ -128,6 +137,26 @@ fun LibraryContent(
                         contentPadding = bottomContentPadding,
                         onFolderClick = onOpenZaimanhuaFolder,
                     )
+                } else if (activeFolder == null && zaimanhuaTab == ZaimanhuaShelfTab.Updated) {
+                    LibraryUpdatedGrid(
+                        sections = zaimanhuaData.updatedSections,
+                        contentPadding = bottomContentPadding,
+                        hasActiveFilters = hasActiveFilters,
+                        selection = selection,
+                        searchQuery = searchQuery,
+                        onGlobalSearchClicked = onGlobalSearchClicked,
+                        onClickManga = { manga ->
+                            if (selection.isNotEmpty()) {
+                                onToggleSelection(rootCategory, manga)
+                            } else {
+                                onClickManga(manga.manga.id)
+                            }
+                        },
+                        onLongClickManga = { manga ->
+                            onToggleRangeSelection(rootCategory, manga)
+                        },
+                        onClickContinueReading = onContinueReadingClicked,
+                    )
                 } else {
                     val displayMode by getDisplayMode(0)
                     val columns by if (displayMode != LibraryDisplayMode.List) {
@@ -137,20 +166,8 @@ fun LibraryContent(
                     } else {
                         remember { mutableIntStateOf(0) }
                     }
-                    val items = when {
-                        activeFolder != null -> activeFolder.items
-                        zaimanhuaTab == ZaimanhuaShelfTab.Updated -> zaimanhuaData.updatedItems
-                        else -> zaimanhuaData.defaultItems
-                    }
-                    val targetCategory = activeFolder?.category ?: remember {
-                        Category(
-                            id = 0L,
-                            name = "",
-                            order = 0L,
-                            flags = 0L,
-                            hidden = false,
-                        )
-                    }
+                    val items = activeFolder?.items ?: zaimanhuaData.defaultItems
+                    val targetCategory = activeFolder?.category ?: rootCategory
                     LibraryMangaItemsContent(
                         items = items,
                         displayMode = displayMode,

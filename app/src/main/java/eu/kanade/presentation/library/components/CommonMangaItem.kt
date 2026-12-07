@@ -212,6 +212,10 @@ fun MangaComfortableGridItem(
     onLongClick: () -> Unit,
     isSelected: Boolean = false,
     titleMaxLines: Int = 2,
+    // KMK-ZAIMANHUA-SHELF -->
+    titleMinLines: Int = 2,
+    subtitle: String? = null,
+    // KMK-ZAIMANHUA-SHELF <--
     coverAlpha: Float = 1f,
     coverBadgeStart: @Composable (RowScope.() -> Unit)? = null,
     coverBadgeEnd: @Composable (RowScope.() -> Unit)? = null,
@@ -313,12 +317,44 @@ fun MangaComfortableGridItem(
                 },
             )
             GridItemTitle(
-                modifier = Modifier.padding(4.dp),
+                modifier = Modifier.padding(
+                    // KMK-ZAIMANHUA-SHELF -->
+                    start = 4.dp,
+                    end = 4.dp,
+                    top = 4.dp,
+                    bottom = if (subtitle != null) 0.dp else 4.dp,
+                    // KMK-ZAIMANHUA-SHELF <--
+                ),
                 title = title,
                 style = MaterialTheme.typography.titleSmall,
-                minLines = 2,
+                // KMK-ZAIMANHUA-SHELF -->
+                minLines = titleMinLines,
+                // KMK-ZAIMANHUA-SHELF <--
                 maxLines = titleMaxLines,
             )
+            // KMK-ZAIMANHUA-SHELF -->
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    modifier = Modifier.padding(
+                        start = 4.dp,
+                        end = 4.dp,
+                        top = 2.dp,
+                        bottom = 4.dp,
+                    ),
+                    color = if (isSelected) {
+                        LocalContentColor.current.copy(alpha = 0.8f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            // KMK-ZAIMANHUA-SHELF <--
         }
     }
 }

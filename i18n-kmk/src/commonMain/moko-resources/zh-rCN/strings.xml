@@ -217,4 +217,25 @@
     <string name="zaimanhua_tab_category">分类</string>
     <string name="zaimanhua_tab_title">书名</string>
     <string name="zaimanhua_folder_count">%d本</string>
+    <string name="zaimanhua_update_bucket_week">最近一周</string>
+    <string name="zaimanhua_update_bucket_month">最近一月</string>
+    <string name="zaimanhua_update_bucket_three_months">最近三月</string>
+    <string name="zaimanhua_update_bucket_half_year">最近半年</string>
+    <string name="zaimanhua_update_bucket_year">最近一年</string>
+    <string name="zaimanhua_update_bucket_earlier">更早更新</string>
+    <string name="zaimanhua_update_bucket_unknown">未知时间</string>
+    <string name="zaimanhua_update_subtitle_week">过去7天内更新的作品</string>
+    <string name="zaimanhua_update_subtitle_month">过去30天内更新的作品</string>
+    <string name="zaimanhua_update_subtitle_three_months">过去90天内更新的作品</string>
+    <string name="zaimanhua_update_subtitle_half_year">过去180天内更新的作品</string>
+    <string name="zaimanhua_update_subtitle_year">过去365天内更新的作品</string>
+    <string name="zaimanhua_update_subtitle_earlier">一年前更新的作品</string>
+    <string name="zaimanhua_update_subtitle_unknown">暂无更新时间记录</string>
+    <string name="zaimanhua_time_just_now">刚刚</string>
+    <string name="zaimanhua_time_minutes_ago">%d分钟前</string>
+    <string name="zaimanhua_time_hours_ago">%d小时前</string>
+    <string name="zaimanhua_time_days_ago">%d天前</string>
+    <string name="zaimanhua_time_months_ago">%d个月前</string>
+    <string name="zaimanhua_time_years_ago">%d年前</string>
+    <string name="zaimanhua_time_unknown">未知</string>
 </resources>

@@ -251,4 +251,25 @@
     <string name="zaimanhua_tab_category">Category</string>
     <string name="zaimanhua_tab_title">Title</string>
     <string name="zaimanhua_folder_count">%d</string>
+    <string name="zaimanhua_update_bucket_week">Last week</string>
+    <string name="zaimanhua_update_bucket_month">Last month</string>
+    <string name="zaimanhua_update_bucket_three_months">Last 3 months</string>
+    <string name="zaimanhua_update_bucket_half_year">Last 6 months</string>
+    <string name="zaimanhua_update_bucket_year">Last year</string>
+    <string name="zaimanhua_update_bucket_earlier">Earlier</string>
+    <string name="zaimanhua_update_bucket_unknown">Unknown</string>
+    <string name="zaimanhua_update_subtitle_week">Updated in the last 7 days</string>
+    <string name="zaimanhua_update_subtitle_month">Updated in the last 30 days</string>
+    <string name="zaimanhua_update_subtitle_three_months">Updated in the last 90 days</string>
+    <string name="zaimanhua_update_subtitle_half_year">Updated in the last 180 days</string>
+    <string name="zaimanhua_update_subtitle_year">Updated in the last 365 days</string>
+    <string name="zaimanhua_update_subtitle_earlier">Updated over a year ago</string>
+    <string name="zaimanhua_update_subtitle_unknown">No update time recorded</string>
+    <string name="zaimanhua_time_just_now">Just now</string>
+    <string name="zaimanhua_time_minutes_ago">%dm ago</string>
+    <string name="zaimanhua_time_hours_ago">%dh ago</string>
+    <string name="zaimanhua_time_days_ago">%dd ago</string>
+    <string name="zaimanhua_time_months_ago">%dmo ago</string>
+    <string name="zaimanhua_time_years_ago">%dy ago</string>
+    <string name="zaimanhua_time_unknown">Unknown</string>
 </resources>

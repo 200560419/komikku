@@ -103,7 +103,9 @@ fun getGithubRepo(peekIntoPreview: Boolean = false): String =
     if (isPreviewBuildType || peekIntoPreview) {
         "komikku-app/komikku-preview"
     } else {
-        "komikku-app/komikku"
+        // KMK-ZAIMANHUA-SHELF -->
+        "200560419/komikku"
+        // KMK-ZAIMANHUA-SHELF <--
     }
 
 val RELEASE_TAG: String by lazy { getReleaseTag() }

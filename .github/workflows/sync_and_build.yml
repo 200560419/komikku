@@ -20,7 +20,7 @@ jobs:
       updated: ${{ steps.check.outputs.updated }}
       tag: ${{ steps.check.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: feat/zaimanhua-shelf
           fetch-depth: 0
@@ -76,33 +76,67 @@ jobs:
       )
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: feat/zaimanhua-shelf
           fetch-depth: 0
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: 21
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
+      - name: Prepare Release Signing
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 || secrets.KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "${{ runner.temp }}/release.keystore"
+            echo "KEYSTORE=${{ runner.temp }}/release.keystore" >> "$GITHUB_ENV"
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build R8 Optimized APK
+        id: build
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ "${{ steps.signing.outputs.configured }}" = "true" ]; then
+            echo "已检测到固定签名 Secrets，构建 Release APK（R8 优化 + 内置更新器）..."
+            ./gradlew assembleRelease -Penable-updater
+            echo "apk_dir=app/build/outputs/apk/release" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=Komikku-Custom-Release" >> "$GITHUB_OUTPUT"
+          else
+            echo "未配置固定签名 Secrets，降级构建 ReleaseTest APK（R8 优化 + Debug 签名）..."
+            ./gradlew assembleReleaseTest
+            echo "apk_dir=app/build/outputs/apk/releaseTest" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=Komikku-Custom-ReleaseTest" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Komikku-Custom-Debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: ${{ steps.build.outputs.artifact_name }}
+          path: ${{ steps.build.outputs.apk_dir }}/*.apk
 
       - name: Publish Release (on upstream sync)
         if: needs.sync.outputs.tag != ''
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
-          tag_name: custom-${{ needs.sync.outputs.tag }}
+          tag_name: ${{ needs.sync.outputs.tag }}
+          target_commitish: feat/zaimanhua-shelf
           name: Komikku Custom (${{ needs.sync.outputs.tag }})
-          files: app/build/outputs/apk/debug/*.apk
+          files: ${{ steps.build.outputs.apk_dir }}/*.apk
+          token: ${{ secrets.GITHUB_TOKEN }}

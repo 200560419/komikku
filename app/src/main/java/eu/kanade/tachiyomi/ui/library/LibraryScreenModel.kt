@@ -787,10 +787,14 @@ class LibraryScreenModel(
         val sortItems = createLibrarySortHelper(data.tracksMap, data.loggedInTrackerIds)
 
         val defaultItems = sortItems(dedupedFavorites, sortingMode)
+        val nowMillis = System.currentTimeMillis()
         val updatedItems = dedupedFavorites.sortedWith(
-            compareByDescending<LibraryItem> { it.libraryManga.latestUpload }
-                .thenByDescending { it.libraryManga.manga.lastUpdate }
+            compareByDescending<LibraryItem> { ZaimanhuaUpdateHelper.effectiveUpdateTime(it.libraryManga) }
                 .thenComparator(::sortAlphabeticallyComparator),
+        )
+        val updatedSections = ZaimanhuaUpdateHelper.buildUpdateSections(
+            sortedUpdatedItems = updatedItems,
+            nowMillis = nowMillis,
         )
 
         var showSystemCategory = false
@@ -842,6 +846,7 @@ class LibraryScreenModel(
         return ZaimanhuaShelfData(
             defaultItems = defaultItems,
             updatedItems = updatedItems,
+            updatedSections = updatedSections,
             categoryFolders = categoryFolders,
             titleFolders = titleFolders,
         )
@@ -1878,6 +1883,7 @@ class LibraryScreenModel(
     data class ZaimanhuaShelfData(
         val defaultItems: List<LibraryItem> = emptyList(),
         val updatedItems: List<LibraryItem> = emptyList(),
+        val updatedSections: List<LibraryUpdateSection> = emptyList(),
         val categoryFolders: List<LibraryFolder> = emptyList(),
         val titleFolders: List<LibraryFolder> = emptyList(),
     )

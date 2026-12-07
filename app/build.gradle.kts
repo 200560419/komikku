@@ -42,6 +42,27 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // KMK-ZAIMANHUA-SHELF -->
+    signingConfigs {
+        val keystorePath = System.getenv("KEYSTORE")
+        val keystorePassword = System.getenv("KEYSTORE_PASSWORD")
+        val keyAliasEnv = System.getenv("KEY_ALIAS")
+        val keyPasswordEnv = System.getenv("KEY_PASSWORD")
+        if (!keystorePath.isNullOrBlank() &&
+            !keystorePassword.isNullOrBlank() &&
+            !keyAliasEnv.isNullOrBlank() &&
+            !keyPasswordEnv.isNullOrBlank()
+        ) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = keystorePassword
+                keyAlias = keyAliasEnv
+                keyPassword = keyPasswordEnv
+            }
+        }
+    }
+    // KMK-ZAIMANHUA-SHELF <--
+
     buildTypes {
         val debug by getting {
             applicationIdSuffix = ".dev"
@@ -51,6 +72,9 @@ android {
         val release by getting {
             isMinifyEnabled = Config.enableCodeShrink
             isShrinkResources = Config.enableCodeShrink
+            // KMK-ZAIMANHUA-SHELF -->
+            signingConfig = signingConfigs.findByName("release")
+            // KMK-ZAIMANHUA-SHELF <--
 
             proguardFiles("proguard-android-optimize.txt", "proguard-rules.pro")
 
@@ -63,8 +87,11 @@ android {
             initWith(release)
 
             applicationIdSuffix = ".rt"
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // KMK-ZAIMANHUA-SHELF -->
+            isMinifyEnabled = Config.enableCodeShrink
+            isShrinkResources = Config.enableCodeShrink
+            signingConfig = debug.signingConfig
+            // KMK-ZAIMANHUA-SHELF <--
 
             matchingFallbacks.addAll(commonMatchingFallbacks)
         }
