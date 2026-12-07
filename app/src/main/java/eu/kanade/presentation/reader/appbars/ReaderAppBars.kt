@@ -103,6 +103,9 @@ fun ReaderAppBars(
     onClickPageLayout: () -> Unit,
     onClickShiftPage: () -> Unit,
     // SY <--
+    // KMK-ZAIMANHUA-READER -->
+    zaimanhuaCompactReaderBar: Boolean = false,
+    // KMK-ZAIMANHUA-READER <--
 ) {
     val isRtl = viewer is R2LPagerViewer
     val backgroundColor = MaterialTheme.colorScheme
@@ -122,49 +125,63 @@ fun ReaderAppBars(
             exit = slideOutVertically(targetOffsetY = { -it }, animationSpec = readerBarsSlideAnimationSpec) +
                 fadeOut(animationSpec = readerBarsFadeAnimationSpec),
         ) {
-            // SY -->
-            Column {
-                // SY <--
-                ReaderTopBar(
-                    modifier = Modifier
-                        .background(backgroundColor)
-                        .clickable(onClick = onClickTopAppBar),
+            // KMK-ZAIMANHUA-READER -->
+            if (zaimanhuaCompactReaderBar) {
+                ZaimanhuaReaderTopBar(
                     mangaTitle = mangaTitle,
                     chapterTitle = chapterTitle,
                     navigateUp = navigateUp,
+                    onClickTopAppBar = onClickTopAppBar,
                     bookmarked = bookmarked,
                     onToggleBookmarked = onToggleBookmarked,
-                    // SY -->
-                    onOpenInWebView = null, // onOpenInWebView,
-                    onOpenInBrowser = null, // onOpenInBrowser,
-                    onShare = null, // onShare,
-                    // SY <--
-                )
-                // SY -->
-                ExhUtils(
-                    isVisible = isExhToolsVisible,
-                    onSetExhUtilsVisibility = onSetExhUtilsVisibility,
                     backgroundColor = backgroundColor,
-                    isAutoScroll = isAutoScroll,
-                    isAutoScrollEnabled = isAutoScrollEnabled,
-                    onToggleAutoscroll = onToggleAutoscroll,
-                    autoScrollFrequency = autoScrollFrequency,
-                    onSetAutoScrollFrequency = onSetAutoScrollFrequency,
-                    onClickAutoScrollHelp = onClickAutoScrollHelp,
-                    onClickRetryAll = onClickRetryAll,
-                    onClickRetryAllHelp = onClickRetryAllHelp,
-                    onClickBoostPage = onClickBoostPage,
-                    onClickBoostPageHelp = onClickBoostPageHelp,
-                    // KMK -->
-                    windowInsets = navigatorInsets.only(WindowInsetsSides.Horizontal),
-                    // KMK <--
                 )
+            } else {
+                // KMK-ZAIMANHUA-READER <--
+                // SY -->
+                Column {
+                    // SY <--
+                    ReaderTopBar(
+                        modifier = Modifier
+                            .background(backgroundColor)
+                            .clickable(onClick = onClickTopAppBar),
+                        mangaTitle = mangaTitle,
+                        chapterTitle = chapterTitle,
+                        navigateUp = navigateUp,
+                        bookmarked = bookmarked,
+                        onToggleBookmarked = onToggleBookmarked,
+                        // SY -->
+                        onOpenInWebView = null, // onOpenInWebView,
+                        onOpenInBrowser = null, // onOpenInBrowser,
+                        onShare = null, // onShare,
+                        // SY <--
+                    )
+                    // SY -->
+                    ExhUtils(
+                        isVisible = isExhToolsVisible,
+                        onSetExhUtilsVisibility = onSetExhUtilsVisibility,
+                        backgroundColor = backgroundColor,
+                        isAutoScroll = isAutoScroll,
+                        isAutoScrollEnabled = isAutoScrollEnabled,
+                        onToggleAutoscroll = onToggleAutoscroll,
+                        autoScrollFrequency = autoScrollFrequency,
+                        onSetAutoScrollFrequency = onSetAutoScrollFrequency,
+                        onClickAutoScrollHelp = onClickAutoScrollHelp,
+                        onClickRetryAll = onClickRetryAll,
+                        onClickRetryAllHelp = onClickRetryAllHelp,
+                        onClickBoostPage = onClickBoostPage,
+                        onClickBoostPageHelp = onClickBoostPageHelp,
+                        // KMK -->
+                        windowInsets = navigatorInsets.only(WindowInsetsSides.Horizontal),
+                        // KMK <--
+                    )
+                }
+                // SY <--
             }
-            // SY <--
         }
 
         // KMK -->
-        when (navBarType) {
+        when (if (zaimanhuaCompactReaderBar) NavBarType.Bottom else navBarType) {
             NavBarType.VerticalLeft -> {
                 AnimatedVisibility(
                     visible = visible,
@@ -245,54 +262,76 @@ fun ReaderAppBars(
             exit = slideOutVertically(targetOffsetY = { it }, animationSpec = readerBarsSlideAnimationSpec) +
                 fadeOut(animationSpec = readerBarsFadeAnimationSpec),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
-                // SY -->
-                if (navBarType == NavBarType.Bottom) {
-                    // SY <--
-                    ChapterNavigator(
-                        isRtl = isRtl,
-                        onNextChapter = onNextChapter,
-                        enabledNext = enabledNext,
-                        onPreviousChapter = onPreviousChapter,
-                        enabledPrevious = enabledPrevious,
-                        currentPage = currentPage,
-                        totalPages = totalPages,
-                        onPageIndexChange = onPageIndexChange,
-                        // SY -->
-                        isVerticalSlider = false,
-                        currentPageText = currentPageText,
-                        // SY <--
-                        // KMK -->
-                        modifier = Modifier.windowInsetsPadding(navigatorInsets.only(WindowInsetsSides.Horizontal)),
-                        // KMK <--
-                    )
-                }
-                ReaderBottomBar(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(backgroundColor)
-                        .padding(horizontal = MaterialTheme.padding.small)
-                        .windowInsetsPadding(WindowInsets.navigationBars),
-                    readingMode = readingMode,
-                    onClickReadingMode = onClickReadingMode,
-                    orientation = orientation,
-                    onClickOrientation = onClickOrientation,
-                    cropEnabled = cropEnabled,
-                    onClickCropBorder = onClickCropBorder,
-                    onClickSettings = onClickSettings,
-                    // SY -->
-                    enabledButtons = enabledButtons,
-                    currentReadingMode = currentReadingMode,
-                    dualPageSplitEnabled = dualPageSplitEnabled,
-                    doublePages = doublePages,
+            // KMK-ZAIMANHUA-READER -->
+            if (zaimanhuaCompactReaderBar) {
+                ZaimanhuaReaderBottomPanel(
+                    isRtl = isRtl,
+                    onNextChapter = onNextChapter,
+                    enabledNext = enabledNext,
+                    onPreviousChapter = onPreviousChapter,
+                    enabledPrevious = enabledPrevious,
+                    currentPage = currentPage,
+                    currentPageText = currentPageText,
+                    totalPages = totalPages,
+                    onPageIndexChange = onPageIndexChange,
                     onClickChapterList = onClickChapterList,
                     onClickWebView = onOpenInWebView,
-                    onClickBrowser = onOpenInBrowser,
-                    onClickShare = onShare,
-                    onClickPageLayout = onClickPageLayout,
-                    onClickShiftPage = onClickShiftPage,
-                    // SY <--
+                    readingMode = readingMode,
+                    onClickReadingMode = onClickReadingMode,
+                    onClickSettings = onClickSettings,
+                    backgroundColor = backgroundColor,
                 )
+            } else {
+                // KMK-ZAIMANHUA-READER <--
+                Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
+                    // SY -->
+                    if (navBarType == NavBarType.Bottom) {
+                        // SY <--
+                        ChapterNavigator(
+                            isRtl = isRtl,
+                            onNextChapter = onNextChapter,
+                            enabledNext = enabledNext,
+                            onPreviousChapter = onPreviousChapter,
+                            enabledPrevious = enabledPrevious,
+                            currentPage = currentPage,
+                            totalPages = totalPages,
+                            onPageIndexChange = onPageIndexChange,
+                            // SY -->
+                            isVerticalSlider = false,
+                            currentPageText = currentPageText,
+                            // SY <--
+                            // KMK -->
+                            modifier = Modifier.windowInsetsPadding(navigatorInsets.only(WindowInsetsSides.Horizontal)),
+                            // KMK <--
+                        )
+                    }
+                    ReaderBottomBar(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(backgroundColor)
+                            .padding(horizontal = MaterialTheme.padding.small)
+                            .windowInsetsPadding(WindowInsets.navigationBars),
+                        readingMode = readingMode,
+                        onClickReadingMode = onClickReadingMode,
+                        orientation = orientation,
+                        onClickOrientation = onClickOrientation,
+                        cropEnabled = cropEnabled,
+                        onClickCropBorder = onClickCropBorder,
+                        onClickSettings = onClickSettings,
+                        // SY -->
+                        enabledButtons = enabledButtons,
+                        currentReadingMode = currentReadingMode,
+                        dualPageSplitEnabled = dualPageSplitEnabled,
+                        doublePages = doublePages,
+                        onClickChapterList = onClickChapterList,
+                        onClickWebView = onOpenInWebView,
+                        onClickBrowser = onOpenInBrowser,
+                        onClickShare = onShare,
+                        onClickPageLayout = onClickPageLayout,
+                        onClickShiftPage = onClickShiftPage,
+                        // SY <--
+                    )
+                }
             }
         }
     }

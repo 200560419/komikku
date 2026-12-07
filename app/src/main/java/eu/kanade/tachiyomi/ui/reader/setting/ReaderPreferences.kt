@@ -245,6 +245,10 @@ class ReaderPreferences(
     val archiveReaderMode: Preference<Int> = preferenceStore.getInt("archive_reader_mode", ArchiveReaderMode.LOAD_FROM_FILE)
     // SY <--
 
+    // KMK-ZAIMANHUA-READER -->
+    val zaimanhuaCompactReaderBar: Preference<Boolean> = preferenceStore.getBoolean("pref_zaimanhua_compact_reader_bar", true)
+    // KMK-ZAIMANHUA-READER <--
+
     enum class FlashColor {
         BLACK,
         WHITE,

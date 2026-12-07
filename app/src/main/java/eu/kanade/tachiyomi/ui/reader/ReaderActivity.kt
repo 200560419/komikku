@@ -666,6 +666,9 @@ class ReaderActivity : BaseActivity() {
             .collectAsState(persistentSetOf())
         val dualPageSplitPaged by readerPreferences.dualPageSplitPaged.collectAsState()
 
+        // KMK-ZAIMANHUA-READER -->
+        val zaimanhuaCompactReaderBar by readerPreferences.zaimanhuaCompactReaderBar.collectAsState()
+        // KMK-ZAIMANHUA-READER <--
         val forceHorizontalSeekbar by readerPreferences.forceHorizontalSeekbar.collectAsState()
         val landscapeVerticalSeekbar by readerPreferences.landscapeVerticalSeekbar.collectAsState()
         val leftHandedVerticalSeekbar by readerPreferences.leftVerticalSeekbar.collectAsState()
@@ -675,7 +678,10 @@ class ReaderActivity : BaseActivity() {
         val verticalSeekbarHorizontal = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         val viewerIsVertical = (state.viewer is WebtoonViewer || state.viewer is VerticalPagerViewer)
         val showVerticalSeekbar =
-            !forceHorizontalSeekbar && (verticalSeekbarLandscape || verticalSeekbarHorizontal) && viewerIsVertical
+            !zaimanhuaCompactReaderBar &&
+                !forceHorizontalSeekbar &&
+                (verticalSeekbarLandscape || verticalSeekbarHorizontal) &&
+                viewerIsVertical
         val navBarType = when {
             !showVerticalSeekbar -> NavBarType.Bottom
             leftHandedVerticalSeekbar -> NavBarType.VerticalLeft
@@ -757,6 +763,9 @@ class ReaderActivity : BaseActivity() {
             },
             onClickShiftPage = ::shiftDoublePages,
             // SY <--
+            // KMK-ZAIMANHUA-READER -->
+            zaimanhuaCompactReaderBar = zaimanhuaCompactReaderBar,
+            // KMK-ZAIMANHUA-READER <--
         )
     }
 

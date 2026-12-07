@@ -272,4 +272,7 @@
     <string name="zaimanhua_time_months_ago">%dmo ago</string>
     <string name="zaimanhua_time_years_ago">%dy ago</string>
     <string name="zaimanhua_time_unknown">Unknown</string>
+    <!-- KMK-ZAIMANHUA-READER -->
+    <string name="pref_zaimanhua_compact_reader_bar">Zaimanhua compact reader bar</string>
+    <string name="pref_zaimanhua_compact_reader_bar_summary">Use minimal single-row top bar and unified bottom seekbar panel</string>
 </resources>

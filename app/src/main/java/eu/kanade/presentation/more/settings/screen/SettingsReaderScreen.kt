@@ -38,6 +38,9 @@ object SettingsReaderScreen : SearchableSettings {
     @Composable
     override fun getPreferences(): List<Preference> {
         val readerPref = remember { Injekt.get<ReaderPreferences>() }
+        // KMK-ZAIMANHUA-READER -->
+        val zaimanhuaCompactReaderBar by readerPref.zaimanhuaCompactReaderBar.collectAsState()
+        // KMK-ZAIMANHUA-READER <--
         // SY -->
         val forceHorizontalSeekbar by readerPref.forceHorizontalSeekbar.collectAsState()
         // SY <--
@@ -75,23 +78,31 @@ object SettingsReaderScreen : SearchableSettings {
                 title = stringResource(KMR.strings.pref_viewer_nav_smaller_tap_zone),
             ),
             // KMK <--
+            // KMK-ZAIMANHUA-READER -->
+            Preference.PreferenceItem.SwitchPreference(
+                preference = readerPref.zaimanhuaCompactReaderBar,
+                title = stringResource(KMR.strings.pref_zaimanhua_compact_reader_bar),
+                subtitle = stringResource(KMR.strings.pref_zaimanhua_compact_reader_bar_summary),
+            ),
+            // KMK-ZAIMANHUA-READER <--
             // SY -->
             Preference.PreferenceItem.SwitchPreference(
                 preference = readerPref.forceHorizontalSeekbar,
                 title = stringResource(SYMR.strings.pref_force_horz_seekbar),
                 subtitle = stringResource(SYMR.strings.pref_force_horz_seekbar_summary),
+                enabled = !zaimanhuaCompactReaderBar,
             ),
             Preference.PreferenceItem.SwitchPreference(
                 preference = readerPref.landscapeVerticalSeekbar,
                 title = stringResource(SYMR.strings.pref_show_vert_seekbar_landscape),
                 subtitle = stringResource(SYMR.strings.pref_show_vert_seekbar_landscape_summary),
-                enabled = !forceHorizontalSeekbar,
+                enabled = !zaimanhuaCompactReaderBar && !forceHorizontalSeekbar,
             ),
             Preference.PreferenceItem.SwitchPreference(
                 preference = readerPref.leftVerticalSeekbar,
                 title = stringResource(SYMR.strings.pref_left_handed_vertical_seekbar),
                 subtitle = stringResource(SYMR.strings.pref_left_handed_vertical_seekbar_summary),
-                enabled = !forceHorizontalSeekbar,
+                enabled = !zaimanhuaCompactReaderBar && !forceHorizontalSeekbar,
             ),
             // SY <--
             /* SY -->

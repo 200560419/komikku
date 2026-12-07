@@ -238,4 +238,7 @@
     <string name="zaimanhua_time_months_ago">%d个月前</string>
     <string name="zaimanhua_time_years_ago">%d年前</string>
     <string name="zaimanhua_time_unknown">未知</string>
+    <!-- KMK-ZAIMANHUA-READER -->
+    <string name="pref_zaimanhua_compact_reader_bar">再漫画精简阅读栏</string>
+    <string name="pref_zaimanhua_compact_reader_bar_summary">使用极简单行顶栏与贴底一体进度操作栏</string>
 </resources>

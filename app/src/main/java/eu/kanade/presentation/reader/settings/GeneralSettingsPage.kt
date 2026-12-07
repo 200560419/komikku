@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsScreenModel
 import eu.kanade.tachiyomi.util.system.hasDisplayCutout
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.SettingsChipRow
@@ -61,23 +62,33 @@ internal fun GeneralPage(screenModel: ReaderSettingsScreenModel) {
         pref = screenModel.preferences.showPageNumber,
     )
 
-    // SY -->
-    val forceHorizontalSeekbar by screenModel.preferences.forceHorizontalSeekbar.collectAsState()
+    // KMK-ZAIMANHUA-READER -->
+    val zaimanhuaCompactReaderBar by screenModel.preferences.zaimanhuaCompactReaderBar.collectAsState()
     CheckboxItem(
-        label = stringResource(SYMR.strings.pref_force_horz_seekbar),
-        pref = screenModel.preferences.forceHorizontalSeekbar,
+        label = stringResource(KMR.strings.pref_zaimanhua_compact_reader_bar),
+        pref = screenModel.preferences.zaimanhuaCompactReaderBar,
     )
+    // KMK-ZAIMANHUA-READER <--
 
-    if (!forceHorizontalSeekbar) {
+    // SY -->
+    if (!zaimanhuaCompactReaderBar) {
+        val forceHorizontalSeekbar by screenModel.preferences.forceHorizontalSeekbar.collectAsState()
         CheckboxItem(
-            label = stringResource(SYMR.strings.pref_show_vert_seekbar_landscape),
-            pref = screenModel.preferences.landscapeVerticalSeekbar,
+            label = stringResource(SYMR.strings.pref_force_horz_seekbar),
+            pref = screenModel.preferences.forceHorizontalSeekbar,
         )
 
-        CheckboxItem(
-            label = stringResource(SYMR.strings.pref_left_handed_vertical_seekbar),
-            pref = screenModel.preferences.leftVerticalSeekbar,
-        )
+        if (!forceHorizontalSeekbar) {
+            CheckboxItem(
+                label = stringResource(SYMR.strings.pref_show_vert_seekbar_landscape),
+                pref = screenModel.preferences.landscapeVerticalSeekbar,
+            )
+
+            CheckboxItem(
+                label = stringResource(SYMR.strings.pref_left_handed_vertical_seekbar),
+                pref = screenModel.preferences.leftVerticalSeekbar,
+            )
+        }
     }
     // SY <--
 
