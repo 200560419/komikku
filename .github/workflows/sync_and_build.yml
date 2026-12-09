@@ -41,12 +41,13 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git remote add upstream https://github.com/komikku-app/komikku.git
-          git fetch upstream --tags
+          git fetch --no-tags upstream '+refs/tags/v*:refs/upstream-tags/v*'
 
-          LATEST_TAG=$(git tag -l 'v*' --sort=-v:refname | head -n 1)
+          LATEST_TAG=$(git for-each-ref --count=1 --sort=-v:refname --format='%(refname:strip=2)' refs/upstream-tags/)
           echo "Upstream latest tag: $LATEST_TAG"
 
-          if [ -z "$LATEST_TAG" ] || git merge-base --is-ancestor "$LATEST_TAG" HEAD; then
+          UPSTREAM_REF="refs/upstream-tags/$LATEST_TAG"
+          if [ -z "$LATEST_TAG" ] || git merge-base --is-ancestor "$UPSTREAM_REF" HEAD; then
             echo "已是最新版本，无需同步。"
             echo "updated=false" >> "$GITHUB_OUTPUT"
             echo "pr_created=false" >> "$GITHUB_OUTPUT"
@@ -56,12 +57,12 @@ jobs:
           # 魔改隔离文件及其直接调用/关联文件白名单
           WATCH_PATTERN='^(domain/src/main/java/tachiyomi/domain/library/service/LibraryPreferences\.kt|app/src/main/java/eu/kanade/presentation/library/components/LibraryFolderGrid\.kt|app/src/main/java/eu/kanade/presentation/library/components/ZaimanhuaShelfComponents\.kt|app/src/main/java/eu/kanade/tachiyomi/ui/library/TitleInitialHelper\.kt|app/src/main/java/eu/kanade/presentation/reader/appbars/ZaimanhuaReaderBars\.kt|app/src/main/java/eu/kanade/presentation/library/components/LibraryContent\.kt|app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryScreenModel\.kt|app/src/main/java/eu/kanade/tachiyomi/ui/library/ZaimanhuaShelfModels\.kt|app/src/main/java/eu/kanade/presentation/reader/appbars/ReaderAppBars\.kt|app/src/main/java/eu/kanade/presentation/reader/settings/GeneralSettingsPage\.kt|app/src/main/java/eu/kanade/presentation/more/settings/screen/SettingsReaderScreen\.kt|app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity\.kt|app/src/main/java/eu/kanade/tachiyomi/ui/reader/setting/ReaderPreferences\.kt|app/src/test/java/eu/kanade/tachiyomi/ui/library/TitleInitialHelperTest\.kt)$'
 
-          MERGE_BASE=$(git merge-base HEAD "$LATEST_TAG")
-          TOUCHED_CUSTOM=$(git diff --name-only "$MERGE_BASE" "$LATEST_TAG" | grep -E "$WATCH_PATTERN" || true)
+          MERGE_BASE=$(git merge-base HEAD "$UPSTREAM_REF")
+          TOUCHED_CUSTOM=$(git diff --name-only "$MERGE_BASE" "$UPSTREAM_REF" | grep -E "$WATCH_PATTERN" || true)
 
           # 合并预检（始终保留当前分支的 .github/workflows）
           set +e
-          git merge --no-commit --no-ff "$LATEST_TAG"
+          git merge --no-commit --no-ff "$UPSTREAM_REF"
           MERGE_EXIT=$?
           set -e
 
@@ -98,8 +99,7 @@ jobs:
             exit 0
           fi
 
-          git checkout -B "$SYNC_BRANCH"
-
+          # 先在当前 MERGE_HEAD 上完成合并提交（保留双父提交记录），再推送到同步分支
           if [ -n "$CONFLICTS" ]; then
             echo "检测到合并冲突，将创建 Draft PR ($SYNC_BRANCH) 等待解决冲突与审查。"
             git add -A
