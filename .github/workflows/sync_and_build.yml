@@ -272,19 +272,20 @@ jobs:
             echo "已检测到固定签名 Secrets，构建 Release APK（R8 优化 + 内置更新器）..."
             ./gradlew assembleRelease -Penable-updater
             echo "apk_dir=app/build/outputs/apk/release" >> "$GITHUB_OUTPUT"
-            echo "artifact_name=Komikku-Custom-Release" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=Komikku-Custom-arm64-v8a" >> "$GITHUB_OUTPUT"
           else
             echo "未配置固定签名 Secrets，降级构建 ReleaseTest APK（R8 优化 + Debug 签名）..."
             ./gradlew assembleReleaseTest
             echo "apk_dir=app/build/outputs/apk/releaseTest" >> "$GITHUB_OUTPUT"
-            echo "artifact_name=Komikku-Custom-ReleaseTest" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=Komikku-Custom-ReleaseTest-arm64-v8a" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload Artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.build.outputs.artifact_name }}
-          path: ${{ steps.build.outputs.apk_dir }}/*.apk
+          path: ${{ steps.build.outputs.apk_dir }}/*arm64-v8a*.apk
+          if-no-files-found: error
 
       - name: Publish Release (on upstream sync)
         if: steps.release_meta.outputs.tag != ''
@@ -293,5 +294,6 @@ jobs:
           tag_name: ${{ steps.release_meta.outputs.tag }}
           target_commitish: feat/zaimanhua-shelf
           name: Komikku Custom (${{ steps.release_meta.outputs.tag }})
-          files: ${{ steps.build.outputs.apk_dir }}/*.apk
+          files: ${{ steps.build.outputs.apk_dir }}/*arm64-v8a*.apk
+          fail_on_unmatched_files: true
           token: ${{ secrets.GITHUB_TOKEN }}
