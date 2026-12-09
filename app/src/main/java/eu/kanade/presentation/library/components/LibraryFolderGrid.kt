@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -24,16 +25,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import coil3.request.ImageRequest
+import coil3.request.allowRgb565
+import coil3.size.Precision
 import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.tachiyomi.ui.library.LibraryFolder
 import eu.kanade.tachiyomi.ui.library.LibraryItem
@@ -41,6 +48,8 @@ import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.plus
+import kotlin.math.roundToInt
+import tachiyomi.domain.manga.model.MangaCover as DomainMangaCover
 
 @Composable
 internal fun LibraryFolderGrid(
@@ -120,12 +129,18 @@ private fun StackedFolderCovers(
     modifier: Modifier = Modifier,
 ) {
     val coverShape = RoundedCornerShape(6.dp)
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .aspectRatio(0.84f)
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
+        val density = LocalDensity.current
+        val sideCoverWidthPx = with(density) { (maxWidth * 0.58f).roundToPx().coerceAtLeast(1) }
+        val sideCoverHeightPx = (sideCoverWidthPx / MangaCover.Book.ratio).roundToInt().coerceAtLeast(1)
+        val centerCoverWidthPx = with(density) { (maxWidth * 0.72f).roundToPx().coerceAtLeast(1) }
+        val centerCoverHeightPx = (centerCoverWidthPx / MangaCover.Book.ratio).roundToInt().coerceAtLeast(1)
+
         if (items.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -145,6 +160,11 @@ private fun StackedFolderCovers(
         } else {
             // Left background cover (2nd item)
             items.getOrNull(1)?.let { secondItem ->
+                val secondCoverRequest = rememberShelfCoverRequest(
+                    cover = secondItem.libraryManga.manga.asMangaCover(),
+                    widthPx = sideCoverWidthPx,
+                    heightPx = sideCoverHeightPx,
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.58f)
@@ -158,7 +178,7 @@ private fun StackedFolderCovers(
                         .clip(coverShape),
                 ) {
                     MangaCover.Book(
-                        data = secondItem.libraryManga.manga.asMangaCover(),
+                        data = secondCoverRequest,
                         modifier = Modifier.fillMaxWidth(),
                         shape = coverShape,
                         size = MangaCover.Size.Medium,
@@ -168,6 +188,11 @@ private fun StackedFolderCovers(
 
             // Right background cover (3rd item)
             items.getOrNull(2)?.let { thirdItem ->
+                val thirdCoverRequest = rememberShelfCoverRequest(
+                    cover = thirdItem.libraryManga.manga.asMangaCover(),
+                    widthPx = sideCoverWidthPx,
+                    heightPx = sideCoverHeightPx,
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.58f)
@@ -181,7 +206,7 @@ private fun StackedFolderCovers(
                         .clip(coverShape),
                 ) {
                     MangaCover.Book(
-                        data = thirdItem.libraryManga.manga.asMangaCover(),
+                        data = thirdCoverRequest,
                         modifier = Modifier.fillMaxWidth(),
                         shape = coverShape,
                         size = MangaCover.Size.Medium,
@@ -190,6 +215,11 @@ private fun StackedFolderCovers(
             }
 
             // Center foreground cover (1st item)
+            val centerCoverRequest = rememberShelfCoverRequest(
+                cover = items[0].libraryManga.manga.asMangaCover(),
+                widthPx = centerCoverWidthPx,
+                heightPx = centerCoverHeightPx,
+            )
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.72f)
@@ -204,12 +234,29 @@ private fun StackedFolderCovers(
                     ),
             ) {
                 MangaCover.Book(
-                    data = items[0].libraryManga.manga.asMangaCover(),
+                    data = centerCoverRequest,
                     modifier = Modifier.fillMaxWidth(),
                     shape = coverShape,
                     size = MangaCover.Size.Medium,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun rememberShelfCoverRequest(
+    cover: DomainMangaCover,
+    widthPx: Int,
+    heightPx: Int,
+): ImageRequest {
+    val appContext = LocalContext.current.applicationContext
+    return remember(appContext, cover, widthPx, heightPx) {
+        ImageRequest.Builder(appContext)
+            .data(cover)
+            .size(widthPx, heightPx)
+            .precision(Precision.INEXACT)
+            .allowRgb565(true)
+            .build()
     }
 }

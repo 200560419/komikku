@@ -5,9 +5,21 @@ on:
     # 每天北京时间 11:00（UTC 03:00）自动检测一次上游新版本
     - cron: '0 3 * * *'
   workflow_dispatch:
+    inputs:
+      force_build:
+        description: '强制构建 APK（即使上游无新版本）'
+        type: boolean
+        required: false
+        default: false
   push:
     branches:
       - feat/zaimanhua-shelf
+    paths-ignore:
+      - '**.md'
+      - '.agents/**'
+      - '.claude/**'
+      - '.gemini/**'
+      - '.github/workflows/**'
 
 permissions:
   contents: write
@@ -22,17 +34,70 @@ jobs:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     outputs:
-      updated: ${{ steps.check.outputs.updated }}
-      pr_created: ${{ steps.check.outputs.pr_created }}
-      tag: ${{ steps.check.outputs.tag }}
+      updated: ${{ steps.check.outputs.updated || 'false' }}
+      pr_created: ${{ steps.check.outputs.pr_created || 'false' }}
+      tag: ${{ steps.check.outputs.tag || '' }}
     steps:
+      - name: Zero-Clone Upstream Release Precheck
+        id: precheck
+        if: github.event_name != 'workflow_dispatch' || inputs.force_build != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          fetch_latest_tag() {
+            local repo="$1"
+            local tmp_file="$2"
+            local http_code
+            http_code=$(curl -sS --connect-timeout 10 --max-time 20 \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              -o "$tmp_file" \
+              -w "%{http_code}" \
+              "https://api.github.com/repos/${repo}/releases/latest" || echo "000")
+            echo "$http_code"
+          }
+
+          UPSTREAM_JSON="${{ runner.temp }}/upstream_release.json"
+          ORIGIN_JSON="${{ runner.temp }}/origin_release.json"
+
+          UPSTREAM_CODE=$(fetch_latest_tag "komikku-app/komikku" "$UPSTREAM_JSON")
+          ORIGIN_CODE=$(fetch_latest_tag "${{ github.repository }}" "$ORIGIN_JSON")
+
+          if [ "$UPSTREAM_CODE" != "200" ] || [ "$ORIGIN_CODE" != "200" ]; then
+            echo "API 预检异常（upstream HTTP ${UPSTREAM_CODE}, origin HTTP ${ORIGIN_CODE}），自动降级走完整 checkout 流程。"
+            echo "up_to_date=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          UPSTREAM_TAG=$(jq -r '.tag_name // empty' "$UPSTREAM_JSON" 2>/dev/null || true)
+          ORIGIN_TAG=$(jq -r '.tag_name // empty' "$ORIGIN_JSON" 2>/dev/null || true)
+
+          if [ -z "$UPSTREAM_TAG" ] || [ -z "$ORIGIN_TAG" ]; then
+            echo "API 预检未解析到有效 tag（upstream='${UPSTREAM_TAG}', origin='${ORIGIN_TAG}'），自动降级走完整 checkout 流程。"
+            echo "up_to_date=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "零克隆预检结果：upstream=${UPSTREAM_TAG}, origin=${ORIGIN_TAG}"
+          if [ "$UPSTREAM_TAG" = "$ORIGIN_TAG" ]; then
+            echo "上游最新 Release 与本仓库一致，跳过 checkout 与全量拉取。"
+            echo "up_to_date=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "检测到上游版本差异，进入完整 checkout 同步流程。"
+            echo "up_to_date=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.precheck.outputs.up_to_date != 'true'
         with:
           ref: feat/zaimanhua-shelf
           fetch-depth: 0
 
       - name: Check & Route Upstream Latest Release Tag
         id: check
+        if: steps.precheck.outputs.up_to_date != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -151,7 +216,7 @@ jobs:
     if: >-
       always() && (
         github.event_name == 'push' ||
-        (github.event_name == 'workflow_dispatch' && needs.sync.result == 'success' && needs.sync.outputs.pr_created != 'true') ||
+        (github.event_name == 'workflow_dispatch' && inputs.force_build == true && needs.sync.result == 'success' && needs.sync.outputs.pr_created != 'true') ||
         (needs.sync.result == 'success' && needs.sync.outputs.updated == 'true')
       )
     runs-on: ubuntu-latest
