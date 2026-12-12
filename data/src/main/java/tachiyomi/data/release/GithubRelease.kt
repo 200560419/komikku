@@ -10,8 +10,10 @@ import kotlinx.serialization.Serializable
 data class GithubRelease(
     @SerialName("tag_name")
     val version: String,
+    // KMK-ZAIMANHUA-SHELF -->
     @SerialName("body")
-    val info: String,
+    private val rawInfo: String? = null,
+    // KMK-ZAIMANHUA-SHELF <--
     @SerialName("html_url")
     val releaseLink: String,
     @SerialName("assets")
@@ -22,7 +24,12 @@ data class GithubRelease(
     @SerialName("draft")
     val draft: Boolean = false,
     // KMK <--
-)
+) {
+    // KMK-ZAIMANHUA-SHELF -->
+    val info: String
+        get() = rawInfo.orEmpty()
+    // KMK-ZAIMANHUA-SHELF <--
+}
 
 /**
  * Asset class containing asset name and download url.

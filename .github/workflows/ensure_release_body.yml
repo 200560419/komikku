@@ -1,0 +1,23 @@
+name: Ensure Release Body
+
+on:
+  release:
+    types: [published, edited]
+
+permissions:
+  contents: write
+
+jobs:
+  ensure-body:
+    if: github.event.release.body == null || github.event.release.body == ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fill Default Release Body
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          BODY="自动同步上游 ${TAG_NAME} 并构建的 Komikku Custom (arm64-v8a) 版本。
+
+          上游更新日志：https://github.com/komikku-app/komikku/releases/tag/${TAG_NAME}"
+          gh release edit "$TAG_NAME" --repo "${{ github.repository }}" --notes "$BODY"
