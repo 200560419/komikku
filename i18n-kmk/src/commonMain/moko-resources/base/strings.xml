@@ -275,4 +275,6 @@
     <!-- KMK-ZAIMANHUA-READER -->
     <string name="pref_zaimanhua_compact_reader_bar">Zaimanhua compact reader bar</string>
     <string name="pref_zaimanhua_compact_reader_bar_summary">Use minimal single-row top bar and unified bottom seekbar panel</string>
+    <string name="reader_chapter_list_sort_asc">Ascending</string>
+    <string name="reader_chapter_list_sort_desc">Descending</string>
 </resources>
