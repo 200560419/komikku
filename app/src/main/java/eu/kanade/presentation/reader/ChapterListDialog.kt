@@ -21,11 +21,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +45,6 @@ import exh.source.isEhBasedManga
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
@@ -74,6 +73,7 @@ fun ChapterListDialog(
     val manga by screenModel.mangaFlow.collectAsState()
     val context = LocalContext.current
     var isReversed by remember { mutableStateOf(false) }
+    var hasToggledSort by remember { mutableStateOf(false) }
     val displayedChapters = remember(chapters, isReversed) {
         if (isReversed) {
             chapters.asReversed()
@@ -82,7 +82,15 @@ fun ChapterListDialog(
         }
     }
     val state = rememberLazyListState(displayedChapters.indexOfFirst { it.isCurrent }.coerceAtLeast(0))
-    val coroutineScope = rememberCoroutineScope()
+    LaunchedEffect(isReversed) {
+        if (!hasToggledSort || displayedChapters.isEmpty()) return@LaunchedEffect
+        val targetIndex = if (isReversed) {
+            0
+        } else {
+            displayedChapters.indexOfFirst { it.isCurrent }.coerceAtLeast(0)
+        }
+        state.scrollToItem(targetIndex)
+    }
     val downloadManager: DownloadManager = remember { Injekt.get() }
     val downloadQueueState by downloadManager.queueState.collectAsState()
 
@@ -106,10 +114,8 @@ fun ChapterListDialog(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable {
+                            hasToggledSort = true
                             isReversed = !isReversed
-                            coroutineScope.launch {
-                                state.scrollToItem(0)
-                            }
                         }
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
