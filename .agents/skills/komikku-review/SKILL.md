@@ -28,6 +28,7 @@ description: 针对 Komikku 魔改分支 feat/zaimanhua-shelf 的云端静态代
 - `app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt`
 - `app/src/main/java/eu/kanade/tachiyomi/ui/reader/setting/ReaderPreferences.kt`
 - `app/src/test/java/eu/kanade/tachiyomi/ui/library/TitleInitialHelperTest.kt`
+- `data/src/main/java/tachiyomi/data/release/ReleaseServiceImpl.kt`
 
 ## 2. 固定验收红线
 
