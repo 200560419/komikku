@@ -4,7 +4,7 @@ Problems found in Komikku's code that are known but not fixed yet, usually becau
 
 When you fix an entry, delete it in the same commit. When you find a problem you won't fix now, add it here instead of leaving it in a review or a commit message. Keep each entry self-contained: name files and functions rather than line numbers, which go stale. Entries are grouped by area (downloads, WebView, Cloudflare): add a new one next to the entries it relates to, the same file or class first, and only at the end when it relates to none.
 
-Severity: **race** = only under a thread-timing window, **minor** = small user impact, **leak** = resources kept longer than needed, **convention** = breaks a rule in `AGENTS.md` without a user-visible bug.
+Severity: **race** = only under a thread-timing window, **minor** = small user impact, **leak** = resources kept longer than needed, **performance** = slow or unresponsive under load, **convention** = breaks a rule in `AGENTS.md` without a user-visible bug.
 
 ---
 
@@ -106,3 +106,46 @@ Severity: **race** = only under a thread-timing window, **minor** = small user i
 - **Fix:** write from the offset only for a 206. For a 200 with `downloadedBytes > 0`, truncate the file (`setLength(0)`) and write from 0.
 - **Not fixed in komikku-app/komikku's feat/app-update:** unlikely with GitHub, and the small fix belongs with the cancellation fix above in the shared helper.
 - **Upstream:** not applicable (Komikku's own resume download).
+
+## Kavita and Suwayomi source IDs are computed in two places
+
+- **Severity:** minor (no user impact today; the copies can drift apart)
+- **Where:** `KAVITA_IDS` and `SUWAYOMI_IDS` in `source-api/src/commonMain/kotlin/exh/source/SourceIds.kt` (used by `Kavita.getAcceptedSources` and `Suwayomi.getAcceptedSources`), and the ID computations in `Kavita.loadOAuth` (`app/src/main/java/eu/kanade/tachiyomi/data/track/kavita/Kavita.kt`) and `SuwayomiApi` (`app/src/main/java/eu/kanade/tachiyomi/data/track/suwayomi/SuwayomiApi.kt`).
+- **What happens:** the trackers accept sources by ID, and the accepted IDs come from `sourceIdOf` in `SourceIds.kt`. The tracker code still hashes the same keys (`kavita_<n>/all/1`, `tachidesk/en/1`) with its own MD5 code to find the source it reads preferences from. If one side changes its key (an extension renames its source or bumps `versionId`) and the other doesn't, the tracker accepts a source it can't log in to, or logs in to one it no longer accepts. `SourceIdsTest` pins both constants to today's values, so only a change to `SourceIds.kt` is caught.
+- **Fix:** have `Kavita.loadOAuth` loop over `KAVITA_IDS.withIndex()` (the set keeps the order of instances 1 to 3, which `oauth.authentications` is indexed by) and `SuwayomiApi` use `SUWAYOMI_IDS.single()`, deleting their MD5 code.
+- **Not fixed in komikku-app/komikku's chore/source-id-matching:** that branch only replaces class-name matching with ID matching, and both files are mihon code; changing how they find their source is a separate change to upstream code.
+- **Upstream:** not applicable (mihon matches these trackers by class name and computes the IDs only in the tracker code).
+
+## Delegated source IDs are kept after their extension is uninstalled
+
+- **Severity:** minor (until the app restarts)
+- **Where:** `toInternalSource` and `currentDelegatedSources` in `app/src/main/java/eu/kanade/tachiyomi/source/AndroidSourceManager.kt`, and `handleSourceLibrary` in `app/src/main/java/exh/source/SourceHelper.kt`.
+- **What happens:** `toInternalSource` adds an entry to `currentDelegatedSources` for every delegated extension source, and nothing removes one. When a delegated extension (MangaDex, NHentai, Pururin, 8Muses, LANraragi) is uninstalled, its IDs stay in `mangaDexSourceIds`, `nHentaiSourceIds`, `lanraragiSourceIds` and `metadataDelegatedSourceIds` until the process restarts, so its manga are still treated as delegated (for example by the MangaDex follows sync in `LibraryUpdateJob`, or `isMetadataSource`).
+- **How to hit it:** uninstall the MangaDex extension while the app runs, then run a library update with MangaDex follows sync on.
+- **Fix:** rebuild `currentDelegatedSources` from the delegated sources of each extension-list emission (replace its contents in one step, so `handleSourceLibrary` runs once), instead of only adding to it.
+- **Not fixed in komikku-app/komikku's chore/source-id-matching:** the problem predates that branch (class-name matching had it too), and the fix changes how the map is filled, beyond replacing class names with IDs.
+- **Upstream:** not fixed; SY master fills the map the same way.
+
+## Global search re-sorts all results inside `mutableState.update` for every source
+
+- **Severity:** performance (only with hundreds of sources)
+- **Where:** `updateItem` and `sortComparator` in `app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/globalsearch/SearchScreenModel.kt` (mihon `4c88f02646`, picked as `6e218618d2`).
+- **What happens:** each source that finishes calls `updateItem`, which adds its result to the map and sorts the whole map with `toSortedMap(sortComparator(newItems))` inside `mutableState.update`. `update` reruns its lambda whenever another thread changed the state first, so when many sources finish together every update sorts the map several times. The comparator also builds a new lowercased `"name (lang)"` string on every comparison. On a phone with hundreds of sources, a global search on "All" had up to 62 threads in `sortComparator` (nearly all of the 64 `Dispatchers.IO` threads, which every other IO task in the app shares) and the app at 700–880% CPU. The main thread, recomposing the result list (`CompositionImpl.applyChanges`), then missed the 10-second input deadline: the app hit an ANR when the screen turned off mid-search and Android killed it. Before `6e218618d2`, `updateItem` called `updateItems(state.value.items + (source to result))`, which sorted outside the `update` lambda but could drop a result written in between.
+- **How to hit it:** install a few hundred sources and run a global search with the "All" filter.
+- **Fix:** sort once per result without retries: serialize the updates (a `Mutex` around the `update`, or send results through a channel to one collector), and compare by keys computed once per source (`name.lowercase()` and the pinned flag). Alternatively keep the map unsorted in the state and sort it once where the UI reads it.
+- **Upstream:** not fixed; mihon/main's `SearchViewModel` has the same `updateItem`.
+
+## Sync can take an entry's library state from a stale time after migration 49
+
+- **Severity:** minor (needs conflicting changes made on two devices before they updated, with one of them not synced before then)
+- **Where:** `data/src/main/sqldelight/tachiyomi/migrations/49.sqm`, and the merge in `mergeMangaLists` in `app/src/main/java/eu/kanade/tachiyomi/data/sync/service/SyncService.kt`, which takes the library state from the side with the newer `favoriteModifiedAt`.
+- **What happens:** migration 49 can't recover every real library time from the stored data, so the first sync after updating can settle three cases the wrong way:
+  - **Migrated entries:** migration 49 replaces the refresh-stamped times of library entries with their `date_added`, but `MigrateMangaUseCase` keeps the old entry's `dateAdded` when migrating with replace. So the new entry's time is the date it was first added on the old source, not the migration time, and a removal made on the other device in between wins and drops the entry from this device's library once that removal has reached the sync file (migration 49 clears one that hasn't, see the next case).
+  - **Removals made before updating:** migration 49 clears the time on every entry outside the library, since before migration 48 opening a page stamped one there too, and those stamps can't be told apart from removals. Sync doesn't send an entry without a time, so a removal not synced before updating comes back from a device that still has the entry in its library. This also clears the real times of removals made since migration 48 on v1.14.2 and preview builds, and stops syncing the reading progress of entries outside the library until they're added or removed again.
+  - **Page opens already synced:** the clear only reaches this device's database. The sync file keeps every entry a past sync wrote to it, stale times included, and the merge keeps entries that only the file has, so a page-open stamp that a sync uploaded before updating, or that a device not updated yet still sends, can still be newer than this device's add time (from `date_added`, see migrated entries) and drop the entry from its library. With sync running on app start or library update, most stamps made before updating are already in the file.
+- **How to hit it:**
+  - Migrated entries: on device 1, migrate an entry to X with replace and don't sync. On device 2, remove X after its original add date but before the migration, and sync. Update device 1 and sync: X leaves its library.
+  - Removals: on device 1, remove X and don't sync, while device 2 still has X in its library. Update both and sync: X is back in device 1's library.
+  - Page opens: on device 1, add X and don't sync. On device 2, still on v1.14.1, open X's page without adding it, then sync (or sync later from v1.14.2, which no longer stamps opens but still sends the old stamp). Update device 1 and sync: X leaves its library.
+- **Fix:** none from stored data, which doesn't record the migration time or tell a page open from a removal, and the sync file doesn't record which build wrote a time either. Only times stamped before migration 49 runs on every syncing device are affected: since then the trigger stamps the time of each add and removal, a migration included.
+- **Upstream:** not applicable; `favorite_modified_at` sync is Komikku's.
